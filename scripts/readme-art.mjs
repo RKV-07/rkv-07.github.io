@@ -1,11 +1,15 @@
-// Draws the animated README artwork, in light and dark. Run: npm run readme-art
-import { readFile, writeFile } from 'node:fs/promises';
+// Draws the animated artwork for the profile README (RKV-07/RKV-07), in light and dark.
+// Run: npm run readme-art -- ../rkv-07/assets
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import subsetFont from 'subset-font';
 import { tracePath, W, H } from '../src/lib/trace.ts';
 import { GUESTS, FIRST_PLAN, LATE, TABLES, replan } from '../src/lib/seating.ts';
 import { assess } from '../src/lib/collateral.ts';
 
 const root = new URL('..', import.meta.url);
+const out = resolve(process.argv[2] ?? 'assets');
+await mkdir(out, { recursive: true });
 const read = (path) => readFile(new URL(path, root));
 const { weeks } = JSON.parse(await read('src/data/snapshots/contributions.json'));
 const fonts = {
@@ -42,7 +46,7 @@ ${css}
 <rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="17.5" fill="none" stroke="${c.line}"/>
 </svg>
 `;
-    await writeFile(new URL(`assets/${file}-${theme}.svg`, root), svg);
+    await writeFile(join(out, `${file}-${theme}.svg`), svg);
   }
 }
 
