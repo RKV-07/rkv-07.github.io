@@ -1,53 +1,71 @@
-// Draws the animated header for the profile README (RKV-07/RKV-07), in light and dark.
+// Draws the profile README header: one heartbeat line that writes "RKV-07".
 // Run: npm run readme-art -- ../rkv-07/assets
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import subsetFont from 'subset-font';
-import { tracePath, W, H } from '../src/lib/trace.ts';
 
-const root = new URL('..', import.meta.url);
 const out = resolve(process.argv[2] ?? 'assets');
 await mkdir(out, { recursive: true });
-const read = (path) => readFile(new URL(path, root));
-const { weeks } = JSON.parse(await read('src/data/snapshots/contributions.json'));
 
-const NAME = 'RKV-07';
-const font = await subsetFont(
-  await read('node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2'),
-  NAME,
-  { targetFormat: 'woff2', variationAxes: { wght: 800 } },
-);
+const W = 1060;
+const H = 300;
+const B = 222; // baseline
+const T = 62; // top of the letters
 
-// No box and no background: the header sits directly on GitHub's own page colour.
+/** Points along an ellipse, angles in degrees, 0 = right, 90 = down. */
+const arc = (cx, cy, rx, ry, from, to, n = 28) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = ((from + ((to - from) * i) / n) * Math.PI) / 180;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+  });
+const beat = (x, h) => [[x, B], [x + 8, B - 10], [x + 16, B], [x + 24, B + 8], [x + 34, B - h], [x + 46, B + 34], [x + 54, B], [x + 66, B - 14], [x + 78, B]];
+
+// Every letter grows out of the baseline and returns to it, so the pen never lifts.
+const R = [[190, B], [190, T], [244, T], ...arc(244, T + 43, 48, 43, -90, 90), [190, T + 86], [244, T + 86], [296, B]];
+const K = [[338, B], [338, T], [338, 160], [424, T], [368, 126], [432, B]];
+const V = [[518, B], [462, T], [518, B], [574, T], [518, B]];
+const ZERO = [...arc(724, (T + B) / 2, 52, (B - T) / 2, 90, 450, 64)];
+const SEVEN = [[838, B], [896, T], [806, T], [896, T], [838, B]];
+const line = [[0, B], ...beat(70, 118), ...R, ...K, ...V, ...ZERO, ...SEVEN, ...beat(938, 118), [W, B]];
+
+const lengths = [0];
+line.slice(1).forEach(([x, y], i) => lengths.push(lengths[i] + Math.hypot(x - line[i][0], y - line[i][1])));
+const total = lengths.at(-1);
+const at = (point) => lengths[line.indexOf(point)] / total;
+const d = `M${line.map((p) => p.map((v) => +v.toFixed(1)).join(' ')).join('L')}`;
+
+const DRAW = 50; // percent of the loop spent writing
+const dashAt = ((at(V.at(-1)) + at(ZERO[0])) / 2) * DRAW;
+const dash = `M604 ${(T + B) / 2 + 4}H644`;
+
 const themes = {
-  dark: { ink: '#eceae6', signal: '#ff7d73' },
-  light: { ink: '#1d1a18', signal: '#b8283c' },
+  dark: { core: '#ffe9e6', glow: '#ff5a4d', dot: '#ffffff', rest: 0.55 },
+  light: { core: '#b8283c', glow: '#ff6a5c', dot: '#1d1a18', rest: 0.3 },
 };
-const TOP = 150;
-const SWEEP = 62; // percent of the loop spent drawing
-const d = tracePath(weeks);
-
-// The dot shares the sweep's clock: at each vertex of the trace, x decides the time.
-const points = [...d.matchAll(/([MLQ])([^MLQ]+)/g)].map(([, , args]) => args.trim().split(/\s+/).map(Number).slice(-2));
-const frames = points.map(([x, y]) => `${((x / W) * SWEEP).toFixed(2)}%{transform:translate(${x}px,${y}px);opacity:1}`).join('');
-
 for (const [theme, c] of Object.entries(themes)) {
+  const stroke = `<path class="w" pathLength="1" d="${d}"/><path class="h" d="${dash}"/>`;
   await writeFile(
     join(out, `header-${theme}.svg`),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${TOP + H}" role="img" aria-label="RKV-07, above a heartbeat trace drawn from a year of GitHub contributions">
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="A heartbeat line that writes RKV-07">
 <style>
-@font-face{font-family:B;src:url(data:font/woff2;base64,${font.toString('base64')})}
-text{font:800 190px B,system-ui,sans-serif;letter-spacing:-.045em;fill:${c.ink}}
-path{fill:none;stroke:${c.signal};stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-.dot{fill:${c.signal};opacity:0}
+path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.core{stroke:${c.core};stroke-width:7}.glow{stroke:${c.glow};stroke-width:16;opacity:${c.rest};filter:url(#b)}
+.w{stroke-dasharray:1 1}.dot{fill:${c.dot};opacity:0}
 @media (prefers-reduced-motion:no-preference){
-.live{animation:sweep 8s linear infinite}.dot{animation:dot 8s linear infinite}
-@keyframes sweep{0%{clip-path:inset(0 100% 0 0);opacity:1}${SWEEP}%,90%{clip-path:inset(0);opacity:1}100%{clip-path:inset(0);opacity:0}}
-@keyframes dot{${frames}${SWEEP + 4}%,100%{transform:translate(${W}px,${points.at(-1)[1]}px);opacity:0}}
+.w{animation:write 9s linear infinite}
+.h{animation:hyphen 9s linear infinite}
+.all{animation:fade 9s linear infinite}
+.glow{animation:thump 9s ease-out infinite}
+.dot{offset-path:path('${d}');offset-rotate:0deg;animation:pen 9s linear infinite}
+@keyframes write{0%{stroke-dashoffset:1}${DRAW}%,100%{stroke-dashoffset:0}}
+@keyframes hyphen{0%,${dashAt.toFixed(1)}%{opacity:0}${(dashAt + 1).toFixed(1)}%,100%{opacity:1}}
+@keyframes pen{0%{offset-distance:0%;opacity:1}${DRAW - 1}%{opacity:1}${DRAW}%,100%{offset-distance:100%;opacity:0}}
+@keyframes thump{0%,54%{opacity:${c.rest};stroke-width:16}56%{opacity:1;stroke-width:34}60%{opacity:${c.rest};stroke-width:16}62%{opacity:.9;stroke-width:26}67%,72%{opacity:${c.rest};stroke-width:16}74%{opacity:1;stroke-width:34}78%{opacity:${c.rest};stroke-width:16}80%{opacity:.9;stroke-width:26}86%,100%{opacity:${c.rest};stroke-width:16}}
+@keyframes fade{0%,92%{opacity:1}99%,100%{opacity:0}}
 }
 </style>
-<text x="-6" y="148">${NAME}</text>
-<g transform="translate(0 ${TOP})"><path opacity=".2" d="${d}"/><g class="live"><rect width="${W}" height="${H}" fill="none"/><path d="${d}"/></g><g class="dot"><circle r="13" opacity=".25"/><circle r="6"/></g></g>
+<filter id="b" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="11"/></filter>
+<g class="all"><g class="glow">${stroke}</g><g class="core">${stroke}</g></g>
+<g class="dot"><circle r="15" opacity=".3"/><circle r="7"/></g>
 </svg>
 `,
   );
