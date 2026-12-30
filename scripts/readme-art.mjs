@@ -42,7 +42,7 @@ ${css}
 }
 
 const trace = tracePath(weeks);
-const header = save('header', W, 440, 'RKV-07. I build AI agents and full-stack tools. A heartbeat trace drawn from a year of GitHub contributions.', (c) => ({
+const header = save('heartbeat', W, 440, 'RKV-07. I build AI agents and full-stack tools. A heartbeat trace drawn from a year of GitHub contributions.', (c) => ({
   css: `.beat{fill:none;stroke:${c.signal};stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}`,
   motion: `.live{animation:sweep 7s linear infinite}@keyframes sweep{0%{clip-path:inset(0 100% 0 0);opacity:1}55%,88%{clip-path:inset(0);opacity:1}100%{clip-path:inset(0);opacity:0}}`,
   body: `<defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="${c.grid}"/></pattern></defs>
