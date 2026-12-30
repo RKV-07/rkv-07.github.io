@@ -1,72 +1,55 @@
-// Draws the profile README header: one heartbeat line that writes "RKV-07".
+// Draws the animated artwork for the profile README (RKV-07/RKV-07), in light and dark.
 // Run: npm run readme-art -- ../rkv-07/assets
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import subsetFont from 'subset-font';
+import { tracePath, W, H } from '../src/lib/trace.ts';
 
+const root = new URL('..', import.meta.url);
 const out = resolve(process.argv[2] ?? 'assets');
 await mkdir(out, { recursive: true });
-
-const W = 1060;
-const H = 300;
-const B = 222; // baseline
-const T = 62; // top of the letters
-
-/** Points along an ellipse, angles in degrees, 0 = right, 90 = down. */
-const arc = (cx, cy, rx, ry, from, to, n = 28) =>
-  Array.from({ length: n + 1 }, (_, i) => {
-    const a = ((from + ((to - from) * i) / n) * Math.PI) / 180;
-    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
-  });
-const beat = (x, h) => [[x, B], [x + 8, B - 10], [x + 16, B], [x + 24, B + 8], [x + 34, B - h], [x + 46, B + 34], [x + 54, B], [x + 66, B - 14], [x + 78, B]];
-
-// Every letter grows out of the baseline and returns to it, so the pen never lifts.
-const R = [[190, B], [190, T], [244, T], ...arc(244, T + 43, 48, 43, -90, 90), [190, T + 86], [244, T + 86], [296, B]];
-const K = [[338, B], [338, T], [338, 160], [424, T], [368, 126], [432, B]];
-const V = [[518, B], [462, T], [518, B], [574, T], [518, B]];
-const ZERO = [...arc(724, (T + B) / 2, 52, (B - T) / 2, 90, 450, 64)];
-const SEVEN = [[838, B], [896, T], [806, T], [896, T], [838, B]];
-const line = [[0, B], ...beat(70, 118), ...R, ...K, ...V, ...ZERO, ...SEVEN, ...beat(938, 118), [W, B]];
-
-const lengths = [0];
-line.slice(1).forEach(([x, y], i) => lengths.push(lengths[i] + Math.hypot(x - line[i][0], y - line[i][1])));
-const total = lengths.at(-1);
-const at = (point) => lengths[line.indexOf(point)] / total;
-const d = `M${line.map((p) => p.map((v) => +v.toFixed(1)).join(' ')).join('L')}`;
-
-const DRAW = 50; // percent of the loop spent writing
-const dashAt = ((at(V.at(-1)) + at(ZERO[0])) / 2) * DRAW;
-const dash = `M604 ${(T + B) / 2 + 4}H644`;
-
-const themes = {
-  dark: { core: '#ffe9e6', glow: '#ff5a4d', dot: '#ffffff', rest: 0.55 },
-  light: { core: '#b8283c', glow: '#ff6a5c', dot: '#1d1a18', rest: 0.3 },
+const read = (path) => readFile(new URL(path, root));
+const { weeks } = JSON.parse(await read('src/data/snapshots/contributions.json'));
+const fonts = {
+  B: await read('node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2'),
+  M: await read('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'),
 };
-for (const [theme, c] of Object.entries(themes)) {
-  const stroke = `<path class="w" pathLength="1" d="${d}"/><path class="h" d="${dash}"/>`;
-  await writeFile(
-    join(out, `header-${theme}.svg`),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="A heartbeat line that writes RKV-07">
-<style>
-path{fill:none;stroke-linejoin:round;stroke-linecap:round}
-.core{stroke:${c.core};stroke-width:7}.glow{stroke:${c.glow};stroke-width:16;opacity:${c.rest};filter:url(#b)}
-.w{stroke-dasharray:1 1}.dot{fill:${c.dot};opacity:0}
-@media (prefers-reduced-motion:no-preference){
-.w{animation:write 9s linear infinite}
-.h{animation:hyphen 9s linear infinite}
-.all{animation:fade 9s linear infinite}
-.glow{animation:thump 9s ease-out infinite}
-.dot{offset-path:path('${d}');offset-rotate:0deg;animation:pen 9s linear infinite}
-@keyframes write{0%{stroke-dashoffset:1}${DRAW}%,100%{stroke-dashoffset:0}}
-@keyframes hyphen{0%,${dashAt.toFixed(1)}%{opacity:0}${(dashAt + 1).toFixed(1)}%,100%{opacity:1}}
-@keyframes pen{0%{offset-distance:0%;opacity:1}${DRAW - 1}%{opacity:1}${DRAW}%,100%{offset-distance:100%;opacity:0}}
-@keyframes thump{0%,54%{opacity:${c.rest};stroke-width:16}56%{opacity:1;stroke-width:34}60%{opacity:${c.rest};stroke-width:16}62%{opacity:.9;stroke-width:26}67%,72%{opacity:${c.rest};stroke-width:16}74%{opacity:1;stroke-width:34}78%{opacity:${c.rest};stroke-width:16}80%{opacity:.9;stroke-width:26}86%,100%{opacity:${c.rest};stroke-width:16}}
-@keyframes fade{0%,92%{opacity:1}99%,100%{opacity:0}}
-}
-</style>
-<filter id="b" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="11"/></filter>
-<g class="all"><g class="glow">${stroke}</g><g class="core">${stroke}</g></g>
-<g class="dot"><circle r="15" opacity=".3"/><circle r="7"/></g>
+const themes = {
+  dark: { bg: '#121314', ink: '#eceae6', soft: '#a3a09a', grid: '#202425', signal: '#ff7d73', line: '#2b2e2f', ok: '#7fcf9f', warn: '#e9b75c', dot: '#6f7476' },
+  light: { bg: '#faf6f0', ink: '#1d1a18', soft: '#645c56', grid: '#f3dfd8', signal: '#b8283c', line: '#e2d8cc', ok: '#2c6e49', warn: '#8a5a00', dot: '#93877b' },
+};
+
+async function save(file, w, h, label, draw) {
+  for (const [theme, c] of Object.entries(themes)) {
+    const { css = '', motion = '', body } = draw(c);
+    const chars = [...new Set(body.replace(/<[^>]+>/g, ''))].join('');
+    const face = async (id) =>
+      `@font-face{font-family:${id};font-weight:200 800;src:url(data:font/woff2;base64,${(await subsetFont(fonts[id], chars, { targetFormat: 'woff2' })).toString('base64')})}`;
+    const faces = (await face('B')) + (/class="[^"]*mono/.test(body) ? await face('M') : '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${label}">
+<style>${faces}
+text{font-family:B,system-ui,sans-serif;fill:${c.ink}}.mono{font-family:M,monospace}.soft{fill:${c.soft}}
+.title{font-weight:750;letter-spacing:-.025em}
+${css}
+@media (prefers-reduced-motion:no-preference){${motion}}</style>
+<clipPath id="r"><rect width="${w}" height="${h}" rx="18"/></clipPath>
+<g clip-path="url(#r)"><rect width="${w}" height="${h}" fill="${c.bg}"/>${body}</g>
+<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="17.5" fill="none" stroke="${c.line}"/>
 </svg>
-`,
-  );
+`;
+    await writeFile(join(out, `${file}-${theme}.svg`), svg);
+  }
 }
+
+const trace = tracePath(weeks);
+const header = save('header', W, 440, 'RKV-07. I build AI agents and full-stack tools. A heartbeat trace drawn from a year of GitHub contributions.', (c) => ({
+  css: `.beat{fill:none;stroke:${c.signal};stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}`,
+  motion: `.live{animation:sweep 7s linear infinite}@keyframes sweep{0%{clip-path:inset(0 100% 0 0);opacity:1}55%,88%{clip-path:inset(0);opacity:1}100%{clip-path:inset(0);opacity:0}}`,
+  body: `<defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="${c.grid}"/></pattern></defs>
+<rect y="256" width="${W}" height="184" fill="url(#g)"/><path d="M0 256H${W}" stroke="${c.line}"/>
+<text x="42" y="168" font-size="176" font-weight="800" letter-spacing="-7.9">RKV-07</text>
+<text class="soft" x="50" y="220" font-size="31">I build AI agents and full-stack tools.</text>
+<g transform="translate(0 254)"><path class="beat" opacity=".28" d="${trace}"/><g class="live"><rect width="${W}" height="${H}" fill="none"/><path class="beat" d="${trace}"/></g></g>`,
+}));
+
+await header;
