@@ -37,12 +37,6 @@ export const experience = [
     when: 'May 2026',
     detail: 'Led ideathons, hackathons and hands-on builder workshops, and mentored students on their ideas.',
   },
-  {
-    role: 'Senior Head',
-    org: 'LEAP Maths',
-    when: 'Jan 2026',
-    detail: 'Ran the mentorship programme and mentored 50+ junior students in advanced maths and logical reasoning.',
-  },
 ];
 
 export const stack = [
